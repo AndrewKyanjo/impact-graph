@@ -58,3 +58,36 @@ def parse_sql_transforms(sql_dir: Path):
             }
         )
     return transforms
+
+
+def parse_python_features(py_path: Path):
+    """Use Python's AST module to extract feature transform functions and column lineage."""
+    tree = ast.parse(py_path.read_text(encoding="utf-8"))
+    transforms = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            inputs, outputs = [], []
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign):
+                    for target in stmt.targets:
+                        if (
+                            isinstance(target, ast.Name)
+                            and target.id == "INPUT_COLUMNS"
+                        ):
+                            inputs = ast.literal_eval(stmt.value)
+                        elif (
+                            isinstance(target, ast.Name)
+                            and target.id == "OUTPUT_COLUMNS"
+                        ):
+                            outputs = ast.literal_eval(stmt.value)
+            if inputs or outputs:
+                transforms.append(
+                    {
+                        "name": node.name,
+                        "file": py_path.as_posix(),
+                        "type": "python",
+                        "inputs": inputs,
+                        "outputs": outputs,
+                    }
+                )
+    return transforms
