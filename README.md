@@ -1,7 +1,7 @@
-# lineage-relate
+# Impact Graph
 In real ML projects, data flows through a chain: a raw database column feeds into a SQL or Python transform, which creates a feature, which trains an ML model, which powers a live API endpoint. If an engineer renames or drops one raw column, downstream models and APIs silently break.
 
-## lineage-relate
+## impact-graph or lineage relate
 
 An embedded, zero-server ML & Data Pipeline "Blast Radius" engine powered by Relate by Neo4j—giving engineers and AI coding agents instant multi-hop impact analysis before breaking production.
 
@@ -9,7 +9,7 @@ An embedded, zero-server ML & Data Pipeline "Blast Radius" engine powered by Rel
 
 Every data and ML engineer has broken a downstream model or live API by renaming or dropping a raw database column. In modern pipelines, a single field flows through SQL transforms, Python feature functions, ML training scripts, and REST inference endpoints across multiple files.
 
-`lineage-relate` solves this by statically scanning SQL and Python pipeline files into a connected lineage graph so both humans (via CLI and interactive graph) and AI coding agents (via Relate's built-in MCP server) can answer *"What breaks if I change this column?"* in milliseconds.
+`impact-graph` solves this by statically scanning SQL and Python pipeline files into a connected lineage graph so both humans (via CLI and interactive graph) and AI coding agents (via Relate's built-in MCP server) can answer *"What breaks if I change this column?"* in milliseconds.
 
 **Relationships that matter:**
 - `(:SourceTable)-[:HAS_COLUMN]->(:Column)`
@@ -32,8 +32,8 @@ Every data and ML engineer has broken a downstream model or live API by renaming
 
 ### Install
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/lineage-relate.git
-cd lineage-relate
+git clone [https://github.com/](https://github.com/)<your-username>/impact-graph.git
+cd impact-graph
 python -m venv .venv
 # Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
