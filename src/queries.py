@@ -41,3 +41,35 @@ def get_blast_radius(db_path: str, column_name: str) -> list[dict]:
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+def get_upstream(db_path: str, route: str) -> list[dict]:
+    """Walk backwards from an API endpoint to find every model, feature, transform, and raw table it depends on."""
+    db = _connect(db_path)
+    try:
+        rows = db.execute(
+            """
+            MATCH path = (upstream)
+                -[:HAS_COLUMN|FEEDS_INTO|PRODUCES|USED_BY_MODEL|SERVED_BY*1..6]->(e:Endpoint {route: $route})
+            WITH upstream, min(length(path)) AS hops
+            RETURN
+                labels(upstream) AS labels,
+                coalesce(upstream.name, upstream.route) AS name,
+                coalesce(upstream.file, upstream.table, upstream.schema, '') AS location,
+                hops
+            ORDER BY hops ASC, name ASC
+            """,
+            {"route": route},
+        )
+        return [
+            {
+                "type": row["labels"][0] if row["labels"] else "Unknown",
+                "name": row["name"],
+                "location": row["location"],
+                "hops": row["hops"],
+            }
+            for row in rows
+        ]
+    finally:
+        if hasattr(db, "close"):
+            db.close()
