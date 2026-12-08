@@ -3,3 +3,4 @@ neo4j-viz
 rich
 typer
 pytest
+streamlit
