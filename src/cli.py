@@ -32,3 +32,54 @@ def scan(
 ):
     """Scan SQL and Python files and build the persistent Relate lineage graph."""
     build_lineage_graph(pipeline_dir=pipeline_dir, db_path=db)
+
+
+@app.command("blast-radius")
+def blast_radius(
+    column: str = typer.Argument(
+        ..., help="Column name to analyze (e.g., credit_score or usd_rate)."
+    ),
+    db: str = typer.Option(
+        "data/lineage.rl", help="Path to the Relate .rl database file."
+    ),
+):
+    """Show every downstream transform, feature, ML model, and API endpoint impacted by a column."""
+    results = get_blast_radius(db, column)
+    if not results:
+        console.print(
+            f"[yellow]No downstream impact found for column '{column}'.[/yellow]"
+        )
+        raise typer.Exit()
+
+    table = Table(title=f"Blast Radius for Column: {column}", show_lines=True)
+    table.add_column("Hops", justify="center", style="bold")
+    table.add_column("Type")
+    table.add_column("Impacted Asset", style="bold white")
+    table.add_column("Source File / Table", style="dim")
+
+    for item in results:
+        color = TYPE_COLORS.get(item["type"], "white")
+        table.add_row(
+            str(item["hops"]),
+            f"[{color}]{item['type']}[/{color}]",
+            item["name"],
+            item["location"],
+        )
+
+    console.print(table)
+
+    models = [r["name"] for r in results if r["type"] == "Model"]
+    endpoints = [r["name"] for r in results if r["type"] == "Endpoint"]
+    risk = "HIGH" if endpoints else ("MEDIUM" if models else "LOW")
+    risk_color = (
+        "red" if risk == "HIGH" else ("yellow" if risk == "MEDIUM" else "green")
+    )
+
+    console.print(
+        Panel(
+            f"[bold {risk_color}]Risk Level: {risk}[/bold {risk_color}]\n"
+            f"Impacted Models ({len(models)}): {', '.join(models) or 'None'}\n"
+            f"Impacted Live Endpoints ({len(endpoints)}): {', '.join(endpoints) or 'None'}",
+            title="Impact Summary",
+        )
+    )
