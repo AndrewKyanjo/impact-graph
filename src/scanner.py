@@ -102,3 +102,131 @@ def parse_ast_constant(py_path: Path, var_name: str):
                 if isinstance(target, ast.Name) and target.id == var_name:
                     return ast.literal_eval(node.value)
     return []
+
+
+def build_lineage_graph(
+    pipeline_dir: str = "sample_pipeline", db_path: str = "data/lineage.rl"
+):
+    """Scan the pipeline directory and populate the Relate single-file graph."""
+    base = Path(pipeline_dir)
+    os.makedirs(Path(db_path).parent, exist_ok=True)
+
+    db = relate.connect(db_path)
+    try:
+        # Clear existing graph so re-scans stay clean and deterministic
+        db.execute("MATCH (n) DETACH DELETE n")
+
+        # 1. Raw Source Tables & Columns
+        raw_sql = base / "sql" / "raw_tables.sql"
+        if raw_sql.exists():
+            for table in parse_raw_tables(raw_sql):
+                db.execute(
+                    "MERGE (t:SourceTable {name: $name}) SET t.schema = $schema",
+                    {"name": table["name"], "schema": table["schema"]},
+                )
+                for col in table["columns"]:
+                    db.execute(
+                        """
+                        MATCH (t:SourceTable {name: $table})
+                        MERGE (c:Column {name: $col})
+                        SET c.table = $table, c.dtype = $dtype
+                        MERGE (t)-[:HAS_COLUMN]->(c)
+                        """,
+                        {
+                            "table": table["name"],
+                            "col": col["name"],
+                            "dtype": col["dtype"],
+                        },
+                    )
+
+        # 2. SQL + Python Transforms
+        transforms = parse_sql_transforms(base / "sql")
+        features_py = base / "features.py"
+        if features_py.exists():
+            transforms.extend(parse_python_features(features_py))
+
+        for tr in transforms:
+            db.execute(
+                "MERGE (t:Transform {name: $name}) SET t.file = $file, t.type = $type",
+                {"name": tr["name"], "file": tr["file"], "type": tr["type"]},
+            )
+            for col_name in tr["inputs"]:
+                db.execute(
+                    """
+                    MERGE (c:Column {name: $col})
+                    WITH c
+                    MATCH (t:Transform {name: $tr})
+                    MERGE (c)-[:FEEDS_INTO]->(t)
+                    """,
+                    {"col": col_name, "tr": tr["name"]},
+                )
+            for col_name in tr["outputs"]:
+                db.execute(
+                    """
+                    MERGE (c:Column {name: $col})
+                    SET c.table = coalesce(c.table, $tr)
+                    WITH c
+                    MATCH (t:Transform {name: $tr})
+                    MERGE (t)-[:PRODUCES]->(c)
+                    """,
+                    {"col": col_name, "tr": tr["name"]},
+                )
+
+        # 3. ML Models
+        train_py = base / "train_model.py"
+        if train_py.exists():
+            for model in parse_ast_constant(train_py, "MODELS"):
+                db.execute(
+                    """
+                    MERGE (m:Model {name: $name})
+                    SET m.algorithm = $algorithm, m.artifact_path = $artifact_path, m.file = $file
+                    """,
+                    {
+                        "name": model["name"],
+                        "algorithm": model["algorithm"],
+                        "artifact_path": model["artifact_path"],
+                        "file": train_py.as_posix(),
+                    },
+                )
+                for feat in model["features"]:
+                    db.execute(
+                        """
+                        MERGE (c:Column {name: $feat})
+                        WITH c
+                        MATCH (m:Model {name: $model})
+                        MERGE (c)-[:USED_BY_MODEL]->(m)
+                        """,
+                        {"feat": feat, "model": model["name"]},
+                    )
+
+        # 4. API Endpoints
+        api_py = base / "api.py"
+        if api_py.exists():
+            for ep in parse_ast_constant(api_py, "ENDPOINTS"):
+                db.execute(
+                    """
+                    MERGE (e:Endpoint {route: $route})
+                    SET e.method = $method, e.service = $service, e.file = $file
+                    WITH e
+                    MATCH (m:Model {name: $model})
+                    MERGE (m)-[:SERVED_BY]->(e)
+                    """,
+                    {
+                        "route": ep["route"],
+                        "method": ep["method"],
+                        "service": ep["service"],
+                        "file": api_py.as_posix(),
+                        "model": ep["model"],
+                    },
+                )
+
+        node_count = list(db.execute("MATCH (n) RETURN count(n) AS total"))[0]["total"]
+        edge_count = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS total"))[0][
+            "total"
+        ]
+        print(
+            f"Scanned '{pipeline_dir}' -> saved {node_count} nodes and {edge_count} relationships to '{db_path}'."
+        )
+    finally:
+        if hasattr(db, "close"):
+            db.close()
