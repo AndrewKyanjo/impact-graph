@@ -41,3 +41,24 @@ def render_viz_query(query: str, params: dict | None = None, height: int = 560):
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+# Header
+st.title("🕸️ Impact Graph: ML & Data Pipeline Blast Radius")
+st.caption(
+    "Embedded, zero-server lineage engine powered by **Relate by Neo4j** (`data/lineage.rl`) — "
+    "instant multi-hop impact analysis for engineers and AI coding agents."
+)
+
+# Top KPI row
+stats = get_stats(DB_PATH)
+node_map = {n["label"]: n["count"] for n in stats["nodes"]}
+total_nodes = sum(node_map.values())
+total_edges = sum(e["count"] for e in stats["relationships"])
+
+c1, c2, c3, c4, c5 = st.columns(5)
+c1.metric("Total Nodes", total_nodes)
+c2.metric("Relationships", total_edges)
+c3.metric("Columns Tracked", node_map.get("Column", 0))
+c4.metric("ML Models", node_map.get("Model", 0))
+c5.metric("Live Endpoints", node_map.get("Endpoint", 0))
