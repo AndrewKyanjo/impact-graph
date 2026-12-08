@@ -76,3 +76,60 @@ all_endpoints = [
 tab_blast, tab_upstream, tab_cypher = st.tabs(
     ["💥 Blast Radius Explorer", "🔍 Upstream Endpoint Trace", "⚡ Live Cypher & Full Graph"]
 )
+
+# --- TAB 1: BLAST RADIUS ---
+with tab_blast:
+    default_idx = all_columns.index("usd_rate") if "usd_rate" in all_columns else 0
+    selected_col = st.selectbox(
+        "Select a column to simulate dropping or renaming:",
+        all_columns,
+        index=default_idx,
+    )
+
+    results = get_blast_radius(DB_PATH, selected_col)
+
+    if not results:
+        st.info(f"No downstream dependencies found for `{selected_col}` (Risk Level: LOW).")
+    else:
+        models = [r["name"] for r in results if r["type"] == "Model"]
+        endpoints = [r["name"] for r in results if r["type"] == "Endpoint"]
+
+        if endpoints:
+            st.error(
+                f"**HIGH RISK** — Changing `{selected_col}` impacts **{len(models)} ML model(s)** "
+                f"({', '.join(models)}) and **{len(endpoints)} live endpoint(s)** ({', '.join(endpoints)})."
+            )
+        elif models:
+            st.warning(
+                f"**MEDIUM RISK** — Changing `{selected_col}` impacts **{len(models)} ML model(s)** ({', '.join(models)})."
+            )
+        else:
+            st.success(f"**LOW RISK** — No production models or live endpoints impacted by `{selected_col}`.")
+
+        left, right = st.columns([1, 1.3])
+        with left:
+            st.subheader("Downstream Impact Table")
+            st.dataframe(results, use_container_width=True, hide_index=True)
+            with st.expander("View Cypher Query Executed"):
+                st.code(
+                    f"""MATCH path = (c:Column {{name: '{selected_col}'}})
+    -[:FEEDS_INTO|PRODUCES|USED_BY_MODEL|SERVED_BY*1..6]->(downstream)
+WITH downstream, min(length(path)) AS hops
+RETURN labels(downstream) AS labels,
+       coalesce(downstream.name, downstream.route) AS name,
+       coalesce(downstream.file, downstream.table, '') AS location,
+       hops
+ORDER BY hops ASC, name ASC""",
+                    language="cypher",
+                )
+        with right:
+            st.subheader("Interactive Blast-Radius Graph")
+            render_viz_query(
+                """
+                MATCH p = (c:Column {name: $col_name})
+                    -[:FEEDS_INTO|PRODUCES|USED_BY_MODEL|SERVED_BY*1..6]->()
+                RETURN p
+                """,
+                {"col_name": selected_col},
+                height=520,
+            )
