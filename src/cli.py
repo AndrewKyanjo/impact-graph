@@ -83,3 +83,38 @@ def blast_radius(
             title="Impact Summary",
         )
     )
+
+
+@app.command()
+def upstream(
+    endpoint: str = typer.Argument(
+        ..., help="Endpoint route to trace backwards (e.g., /v1/predict/fraud)."
+    ),
+    db: str = typer.Option(
+        "data/lineage.rl", help="Path to the Relate .rl database file."
+    ),
+):
+    """Trace an API endpoint backwards to every model, transform, column, and raw table it relies on."""
+    results = get_upstream(db, endpoint)
+    if not results:
+        console.print(
+            f"[yellow]No upstream dependencies found for endpoint '{endpoint}'.[/yellow]"
+        )
+        raise typer.Exit()
+
+    table = Table(title=f"Upstream Dependencies for: {endpoint}", show_lines=True)
+    table.add_column("Hops Back", justify="center", style="bold")
+    table.add_column("Type")
+    table.add_column("Dependency", style="bold white")
+    table.add_column("Source File / Table", style="dim")
+
+    for item in results:
+        color = TYPE_COLORS.get(item["type"], "white")
+        table.add_row(
+            str(item["hops"]),
+            f"[{color}]{item['type']}[/{color}]",
+            item["name"],
+            item["location"],
+        )
+
+    console.print(table)
