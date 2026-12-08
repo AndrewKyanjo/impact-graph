@@ -91,3 +91,14 @@ def parse_python_features(py_path: Path):
                     }
                 )
     return transforms
+
+
+def parse_ast_constant(py_path: Path, var_name: str):
+    """Safely extract a top-level list/dict constant (like MODELS or ENDPOINTS) using AST."""
+    tree = ast.parse(py_path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == var_name:
+                    return ast.literal_eval(node.value)
+    return []
