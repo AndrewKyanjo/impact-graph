@@ -153,3 +153,29 @@ with tab_upstream:
             {"route": selected_ep},
             height=520,
         )
+
+# --- TAB 3: LIVE CYPHER PLAYGROUND & FULL GRAPH ---
+with tab_cypher:
+    st.subheader("Full Lineage Graph (`data/lineage.rl`)")
+    render_viz_query("MATCH p = ()-[r]->() RETURN p", height=520)
+
+    st.subheader("Run a Read-Only Cypher Query")
+    default_query = (
+        "MATCH (t:SourceTable)-[:HAS_COLUMN]->(c:Column)\n"
+        "RETURN t.name AS source_table, c.name AS column_name, c.dtype AS dtype\n"
+        "ORDER BY source_table, column_name"
+    )
+    user_query = st.text_area("Cypher query (read-only):", value=default_query, height=110)
+
+    if st.button("Run Cypher Query", type="primary"):
+        if re.search(r"\b(CREATE|DELETE|DETACH|SET|MERGE|REMOVE|DROP)\b", user_query, re.IGNORECASE):
+            st.error("Read-only mode: write operations are disabled in the public explorer.")
+        else:
+            try:
+                rows = run_cypher(user_query)
+                if rows:
+                    st.dataframe(rows, use_container_width=True)
+                else:
+                    st.info("Query returned 0 rows.")
+            except Exception as exc:
+                st.error(f"Cypher error: {exc}")
