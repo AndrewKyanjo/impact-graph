@@ -133,3 +133,23 @@ ORDER BY hops ASC, name ASC""",
                 {"col_name": selected_col},
                 height=520,
             )
+
+# --- TAB 2: UPSTREAM TRACE ---
+with tab_upstream:
+    selected_ep = st.selectbox("Select a live API endpoint to trace backwards:", all_endpoints)
+    up_results = get_upstream(DB_PATH, selected_ep)
+
+    left, right = st.columns([1, 1.3])
+    with left:
+        st.subheader(f"Upstream Dependencies for `{selected_ep}`")
+        st.dataframe(up_results, use_container_width=True, hide_index=True)
+    with right:
+        st.subheader("Interactive Upstream Lineage")
+        render_viz_query(
+            """
+            MATCH p = ()-[:HAS_COLUMN|FEEDS_INTO|PRODUCES|USED_BY_MODEL|SERVED_BY*1..6]->(e:Endpoint {route: $route})
+            RETURN p
+            """,
+            {"route": selected_ep},
+            height=520,
+        )
