@@ -230,3 +230,7 @@ def build_lineage_graph(
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+if __name__ == "__main__":
+    build_lineage_graph()
