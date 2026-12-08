@@ -73,3 +73,34 @@ def get_upstream(db_path: str, route: str) -> list[dict]:
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+def get_stats(db_path: str) -> dict:
+    """Return node counts by label and relationship counts by type."""
+    db = _connect(db_path)
+    try:
+        node_rows = list(
+            db.execute(
+                "MATCH (n) RETURN labels(n) AS labels, count(n) AS count ORDER BY count DESC"
+            )
+        )
+        edge_rows = list(
+            db.execute(
+                "MATCH ()-[r]->() RETURN type(r) AS rel_type, count(r) AS count ORDER BY count DESC"
+            )
+        )
+        return {
+            "nodes": [
+                {
+                    "label": r["labels"][0] if r["labels"] else "Unknown",
+                    "count": r["count"],
+                }
+                for r in node_rows
+            ],
+            "relationships": [
+                {"type": r["rel_type"], "count": r["count"]} for r in edge_rows
+            ],
+        }
+    finally:
+        if hasattr(db, "close"):
+            db.close()
