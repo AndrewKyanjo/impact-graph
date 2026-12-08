@@ -25,3 +25,36 @@ def parse_raw_tables(sql_path: Path):
                 cols.append({"name": parts[0], "dtype": parts[1]})
         tables.append({"name": table_name, "schema": schema, "columns": cols})
     return tables
+
+
+def parse_sql_transforms(sql_dir: Path):
+    """Extract SQL Transform nodes and their input/output columns."""
+    transforms = []
+    for sql_file in sql_dir.glob("*.sql"):
+        text = sql_file.read_text(encoding="utf-8")
+        name_match = re.search(r"--\s*TRANSFORM:\s*(\w+)", text)
+        in_match = re.search(r"--\s*INPUTS:\s*(.+)", text)
+        out_match = re.search(r"--\s*OUTPUTS:\s*(.+)", text)
+        if not name_match:
+            continue
+
+        inputs = (
+            [c.strip().split(".")[-1] for c in in_match.group(1).split(",")]
+            if in_match
+            else []
+        )
+        outputs = (
+            [c.strip().split(".")[-1] for c in out_match.group(1).split(",")]
+            if out_match
+            else []
+        )
+        transforms.append(
+            {
+                "name": name_match.group(1),
+                "file": sql_file.as_posix(),
+                "type": "sql",
+                "inputs": inputs,
+                "outputs": outputs,
+            }
+        )
+    return transforms
