@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "ml-lineage-relate": {
+      "command": "relate",
+      "args": [
+        "serve",
+        "--mcp",
+        "stdio",
+        "--database",
+        "./data/lineage.rl",
+        "--read-only"
+      ]
+    }
+  }
+}
