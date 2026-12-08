@@ -118,3 +118,28 @@ def upstream(
         )
 
     console.print(table)
+
+
+@app.command()
+def stats(
+    db: str = typer.Option(
+        "data/lineage.rl", help="Path to the Relate .rl database file."
+    ),
+):
+    """Display node and relationship counts stored in the Relate graph."""
+    data = get_stats(db)
+
+    node_table = Table(title="Nodes in Relate Graph")
+    node_table.add_column("Label", style="bold cyan")
+    node_table.add_column("Count", justify="right")
+    for n in data["nodes"]:
+        node_table.add_row(n["label"], str(n["count"]))
+
+    edge_table = Table(title="Relationships in Relate Graph")
+    edge_table.add_column("Type", style="bold magenta")
+    edge_table.add_column("Count", justify="right")
+    for e in data["relationships"]:
+        edge_table.add_row(e["type"], str(e["count"]))
+
+    console.print(node_table)
+    console.print(edge_table)
