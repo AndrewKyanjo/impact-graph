@@ -19,3 +19,12 @@ st.set_page_config(
 # Ensure the persistent Relate store exists
 if not Path(DB_PATH).exists():
     build_lineage_graph(pipeline_dir="sample_pipeline", db_path=DB_PATH)
+
+
+def run_cypher(query: str, params: dict | None = None):
+    db = relate.connect(DB_PATH)
+    try:
+        return list(db.execute(query, params or {}))
+    finally:
+        if hasattr(db, "close"):
+            db.close()
