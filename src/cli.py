@@ -143,3 +143,23 @@ def stats(
 
     console.print(node_table)
     console.print(edge_table)
+
+
+@app.command()
+def viz(
+    output: str = typer.Option("lineage_graph.html", help="Output HTML file path."),
+    column: str = typer.Option(
+        None, help="Optional column name to visualize only its blast radius."
+    ),
+    db: str = typer.Option(
+        "data/lineage.rl", help="Path to the Relate .rl database file."
+    ),
+):
+    """Export an interactive HTML graph powered by neo4j-viz."""
+    out_path = export_viz_html(db_path=db, output_path=output, column_name=column)
+    console.print(f"[green]Interactive graph saved to:[/green] {out_path}")
+    console.print("Open it in your browser to explore the lineage graph!")
+
+
+if __name__ == "__main__":
+    app()
