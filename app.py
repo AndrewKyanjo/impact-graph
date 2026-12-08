@@ -62,3 +62,17 @@ c2.metric("Relationships", total_edges)
 c3.metric("Columns Tracked", node_map.get("Column", 0))
 c4.metric("ML Models", node_map.get("Model", 0))
 c5.metric("Live Endpoints", node_map.get("Endpoint", 0))
+
+# Fetch dropdown options directly from Relate
+all_columns = [
+    r["name"]
+    for r in run_cypher("MATCH (c:Column) RETURN DISTINCT c.name AS name ORDER BY name")
+]
+all_endpoints = [
+    r["route"]
+    for r in run_cypher("MATCH (e:Endpoint) RETURN DISTINCT e.route AS route ORDER BY route")
+]
+
+tab_blast, tab_upstream, tab_cypher = st.tabs(
+    ["💥 Blast Radius Explorer", "🔍 Upstream Endpoint Trace", "⚡ Live Cypher & Full Graph"]
+)
