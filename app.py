@@ -28,3 +28,16 @@ def run_cypher(query: str, params: dict | None = None):
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+def render_viz_query(query: str, params: dict | None = None, height: int = 560):
+    db = relate.connect(DB_PATH)
+    try:
+        result = db.execute(query, params or {})
+        graph = to_visualization_graph(result)
+        rendered = graph.render(height=f"{height - 20}px")
+        html = rendered.data if hasattr(rendered, "data") else str(rendered)
+        components.html(html, height=height, scrolling=True)
+    finally:
+        if hasattr(db, "close"):
+            db.close()
