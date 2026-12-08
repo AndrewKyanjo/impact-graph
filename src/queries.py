@@ -104,3 +104,34 @@ def get_stats(db_path: str) -> dict:
     finally:
         if hasattr(db, "close"):
             db.close()
+
+
+def export_viz_html(
+    db_path: str,
+    output_path: str = "lineage_graph.html",
+    column_name: str | None = None,
+) -> str:
+    """Export the full lineage graph (or a single column's blast radius) to an interactive HTML file."""
+    db = _connect(db_path)
+    try:
+        if column_name:
+            result = db.execute(
+                """
+                MATCH p = (c:Column {name: $col_name})
+                    -[:FEEDS_INTO|PRODUCES|USED_BY_MODEL|SERVED_BY*1..6]->()
+                RETURN p
+                """,
+                {"col_name": column_name},
+            )
+        else:
+            result = db.execute("MATCH p = ()-[r]->() RETURN p")
+
+        graph = to_visualization_graph(result)
+        rendered = graph.render(height="800px")
+        html = rendered.data if hasattr(rendered, "data") else str(rendered)
+        out = Path(output_path)
+        out.write_text(html, encoding="utf-8")
+        return str(out.resolve())
+    finally:
+        if hasattr(db, "close"):
+            db.close()
