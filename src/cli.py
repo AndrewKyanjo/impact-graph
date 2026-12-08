@@ -19,3 +19,16 @@ TYPE_COLORS = {
     "Model": "green",
     "Endpoint": "bold red",
 }
+
+
+@app.command()
+def scan(
+    pipeline_dir: str = typer.Option(
+        "sample_pipeline", help="Path to the pipeline folder to scan."
+    ),
+    db: str = typer.Option(
+        "data/lineage.rl", help="Path to the Relate .rl database file."
+    ),
+):
+    """Scan SQL and Python files and build the persistent Relate lineage graph."""
+    build_lineage_graph(pipeline_dir=pipeline_dir, db_path=db)
